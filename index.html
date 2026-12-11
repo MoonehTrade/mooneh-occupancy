@@ -390,13 +390,83 @@ table th{background:#f5f5f5;color:#3d3d3d}table td,table th{border-color:#ececec
 </div>
 <div class="drop" id="drop">أفلت ملفات Excel هون، كلهم مرة وحدة</div>
 <input type="file" id="upIn" accept=".xlsx,.xls" multiple hidden>
+<script>/* أنظمة مونة · شاشة إعدادات الإيميلات (مشتركة بين الأنظمة) */
+(function () {
+  var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var K = { from: 'إيميل · بينبعت من', time: 'إيميل · وقت الملخّص', days: 'إيميل · أيام الإرسال', test: 'إيميل · تجربة' };
+  var CSS = '.mm{font-family:inherit;color:#1f2a36;direction:rtl}.mm .mmc{background:#fff;border:1px solid #dfe6ee;border-radius:12px;padding:16px 18px;margin-bottom:14px;color:#1f2a36}' +
+    '.mm h3{margin:0 0 12px;font-size:17px;color:#14263A}.mm .mmg{display:flex;gap:14px;flex-wrap:wrap}.mm .mmf{flex:1;min-width:190px}.mm label.mml{display:block;font-size:12.5px;color:#5b6b7b;margin-bottom:5px}' +
+    '.mm input.mmi{display:block;width:100%!important;height:auto!important;box-sizing:border-box;border:1px solid #cfd9e3;border-radius:8px;padding:9px 11px;font:inherit;font-size:14px;background:#fff!important;color:#1f2a36!important;margin:0!important}' +
+    '.mm .mmd{display:flex;gap:6px;flex-wrap:wrap}.mm .mmd label{display:inline-flex;align-items:center;gap:5px;border:1px solid #cfd9e3;border-radius:16px;padding:5px 11px;font-size:13px;cursor:pointer;background:#fff;color:#1f2a36}.mm .mmd label.on{background:#e6f1fd;border-color:#8bbcf2;color:#0054b1;font-weight:700}.mm .mmd input{display:none!important}' +
+    '.mm table{width:100%;border-collapse:collapse;font-size:14px}.mm th{text-align:right;background:#f1f5f9;padding:8px 10px;color:#5b6b7b;font-weight:600;font-size:12.5px}.mm td{padding:10px;border-bottom:1px solid #edf1f5;vertical-align:middle}' +
+    '.mm .tw{position:relative;display:inline-block;width:40px;height:22px;border-radius:12px;background:#c5ced8;cursor:pointer;border:0;padding:0;flex:none}.mm .tw:after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.mm .tw.on{background:#067647}.mm .tw.on:after{right:21px}' +
+    '.mm .chip{display:inline-flex;align-items:center;gap:5px;background:#e6f1fd;color:#0054b1;border-radius:14px;padding:3px 10px;font-size:12.5px;margin:2px}.mm .chip.tk{background:#eef0ff;color:#3f3fb0}.mm .chip b{cursor:pointer;font-weight:400;opacity:.7}' +
+    '.mm .mma{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.mm .mma select,.mm .mma input{border:1px solid #cfd9e3;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:#fff!important;color:#1f2a36!important;width:auto!important;height:auto!important;display:inline-block!important;margin:0!important;min-width:150px}' +
+    '.mm .mmb{border:0;border-radius:8px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer}.mm .mmb.g{background:#067647;color:#fff}.mm .mmb.o{background:#fff;color:#0054b1;border:1px solid #b8d4f5}.mm .mmb.s{padding:6px 12px;background:#0072ed;color:#fff;font-size:13px}' +
+    '.mm .mmh{font-size:12.5px;color:#5b6b7b;line-height:1.8;margin-top:8px}.mm .mmm{margin-right:10px;font-size:13.5px}.mm .mmm.ok{color:#067647}.mm .mmm.err{color:#b42318}.mm .when{font-size:12px;color:#7b8a99}' +
+    '@media(max-width:700px){.mm table,.mm tbody,.mm tr,.mm td{display:block;width:100%}.mm thead{display:none}.mm td{border:0;padding:6px 0}.mm tr{border-bottom:1px solid #edf1f5;padding:8px 0}}';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function parse(v, d) { try { var o = JSON.parse(v || 'null'); if (o && typeof o === 'object') return { on: o.on !== false, to: Array.isArray(o.to) ? o.to.slice() : [] }; } catch (e) {} return { on: d.on, to: d.to.slice() }; }
+  // o: { types:[{k,label,when,def:{on,to},tokens:[]}], tokens:{'@gm':'المدير العام'}, users:[{email,name}], values:{}, defDays:[], defTime, hint, me, canEdit, save(map) }
+  window.MoonehMailUI = function (el, o) {
+    if (!document.getElementById('mm-css')) { var st = document.createElement('style'); st.id = 'mm-css'; st.textContent = CSS; document.head.appendChild(st); }
+    var v = o.values || {}, T = {};
+    o.types.forEach(function (t) { T[t.k] = parse(v['إيميل · ' + t.label], t.def); });
+    var days = String(v[K.days] || (o.defDays || []).join(',')).split(/[,،]\s*/).filter(Boolean);
+    var name = function (x) { if (o.tokens[x]) return o.tokens[x]; var u = (o.users || []).filter(function (u) { return String(u.email).toLowerCase() === String(x).toLowerCase(); })[0]; return u && u.name ? u.name : x; };
+    function draw() {
+      el.innerHTML = '<div class="mm"><div class="mmc"><h3>✉ الإيميلات</h3><div class="mmg">' +
+        '<div class="mmf"><label class="mml">بينبعت من (إيميل عام)</label><input class="mmi" id="mm_from" dir="ltr" placeholder="systems@moonehtrade.com" value="' + esc(v[K.from] || '') + '"></div>' +
+        '<div class="mmf" style="max-width:170px"><label class="mml">وقت الملخّص اليومي</label><input class="mmi" id="mm_time" type="time" value="' + esc(v[K.time] || o.defTime || '08:00') + '"></div></div>' +
+        '<label class="mml" style="margin-top:12px">أيام إرسال الملخّص</label><div class="mmd" id="mm_days">' + DAYS.map(function (d) { var on = days.indexOf(d) >= 0; return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" value="' + d + '"' + (on ? ' checked' : '') + '>' + d + '</label>'; }).join('') + '</div>' +
+        '<div class="mmh">الإيميلات بتنبعت من الإيميل العام، وبيفحص النظام كل ربع ساعة تقريباً من 7 الصبح لـ 7 المسا. الإيميلات الفورية بتطلع خلال ربع ساعة من الحدث. ' + (o.hint || '') + '</div></div>' +
+        '<div class="mmc"><h3>أنواع الإيميلات ومين بيستلم</h3><table><thead><tr><th style="width:60px">شغّال</th><th>الإيميل</th><th>مين بيستلم</th></tr></thead><tbody>' +
+        o.types.map(function (t) {
+          var c = T[t.k];
+          return '<tr><td><button type="button" class="tw' + (c.on ? ' on' : '') + '" data-tw="' + t.k + '" aria-label="تشغيل"></button></td><td><b>' + esc(t.label) + '</b><div class="when">' + esc(t.when || '') + '</div></td><td>' +
+            (c.to.length ? c.to.map(function (x, i) { return '<span class="chip' + (o.tokens[x] ? ' tk' : '') + '">' + esc(name(x)) + ' <b data-rm="' + t.k + ':' + i + '" title="شيل">✕</b></span>'; }).join('') : '<span style="color:#b42318;font-size:12.5px">ما في مستلمين</span>') +
+            '<div class="mma"><select data-ad="' + t.k + '"><option value="">+ ضيف من القائمة…</option>' +
+            (t.tokens || []).filter(function (x) { return c.to.indexOf(x) < 0; }).map(function (x) { return '<option value="' + esc(x) + '">' + esc(o.tokens[x]) + '</option>'; }).join('') +
+            (o.users || []).filter(function (u) { return c.to.indexOf(String(u.email).toLowerCase()) < 0; }).map(function (u) { return '<option value="' + esc(String(u.email).toLowerCase()) + '">' + esc(u.name ? u.name + ' · ' + u.email : u.email) + '</option>'; }).join('') +
+            '</select><input data-ae="' + t.k + '" dir="ltr" placeholder="أو اكتب إيميل"><button type="button" class="mmb s" data-ab="' + t.k + '">ضيف</button></div></td></tr>';
+        }).join('') + '</tbody></table>' +
+        '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="mmb g" id="mm_save">حفظ</button><button type="button" class="mmb o" id="mm_test">✉ ابعث تجربة إلي</button><span class="mmm" id="mm_msg"></span></div>' +
+        '<div class="mmh">«ابعث تجربة إلي» بيبعتلك نسخة من الإيميلات اليومية الشغّالة على ' + esc(o.me || 'إيميلك') + ' خلال ربع ساعة، حتى لو مش وقتها.</div></div></div>';
+      bind();
+    }
+    function readTop() { v[K.from] = el.querySelector('#mm_from').value.trim(); v[K.time] = el.querySelector('#mm_time').value || '08:00';
+      days = Array.prototype.slice.call(el.querySelectorAll('#mm_days input:checked')).map(function (i) { return i.value; }); }
+    function addTo(k, val) { val = String(val || '').trim().toLowerCase(); if (!val) return; if (!o.tokens[val] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) { msg('الإيميل مش صحيح: ' + val, true); return; } if (T[k].to.indexOf(val) < 0) T[k].to.push(val); readTop(); draw(); }
+    function msg(t, err) { var m = el.querySelector('#mm_msg'); if (m) { m.textContent = t; m.className = 'mmm ' + (err ? 'err' : 'ok'); } }
+    function map(extra) { readTop(); var out = {}; out[K.from] = v[K.from]; out[K.time] = v[K.time]; out[K.days] = days.join(','); o.types.forEach(function (t) { out['إيميل · ' + t.label] = JSON.stringify(T[t.k]); }); if (extra) Object.keys(extra).forEach(function (k) { out[k] = extra[k]; }); return out; }
+    async function doSave(extra, okText) {
+      var m = map(extra);
+      if (m[K.from] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m[K.from])) return msg('«بينبعت من» لازم يكون إيميل صحيح', true);
+      if (!days.length) return msg('اختار يوم واحد على الأقل', true);
+      msg('جارٍ الحفظ…'); try { await o.save(m); msg(okText || 'انحفظ ✓'); } catch (e) { msg(e.message || String(e), true); }
+    }
+    function bind() {
+      el.querySelectorAll('#mm_days label').forEach(function (l) { l.onclick = function (e) { e.preventDefault(); var i = l.querySelector('input'); i.checked = !i.checked; l.classList.toggle('on', i.checked); }; });
+      el.querySelectorAll('[data-tw]').forEach(function (b) { b.onclick = function () { var c = T[b.dataset.tw]; c.on = !c.on; b.classList.toggle('on', c.on); }; });
+      el.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var p = b.dataset.rm.split(':'); T[p[0]].to.splice(+p[1], 1); readTop(); draw(); }; });
+      el.querySelectorAll('[data-ad]').forEach(function (s) { s.onchange = function () { addTo(s.dataset.ad, s.value); }; });
+      el.querySelectorAll('[data-ab]').forEach(function (b) { b.onclick = function () { addTo(b.dataset.ab, el.querySelector('[data-ae="' + b.dataset.ab + '"]').value); }; });
+      el.querySelectorAll('[data-ae]').forEach(function (i) { i.onkeydown = function (e) { if (e.key === 'Enter') addTo(i.dataset.ae, i.value); }; });
+      el.querySelector('#mm_save').onclick = function () { doSave(); };
+      el.querySelector('#mm_test').onclick = function () { if (!o.me) return msg('ما عرفت إيميلك', true); var x = {}; x[K.test] = JSON.stringify({ to: o.me, at: Date.now() }); doSave(x, 'انحفظ ✓ · التجربة رح توصلك خلال ربع ساعة'); };
+      if (o.canEdit === false) el.querySelectorAll('input,select,button').forEach(function (x) { x.disabled = true; });
+    }
+    draw();
+  };
+})();
+</script>
 <script type="application/json" id="dash-data">{"d":{},"i":{}}</script>
 <script>
 {
 const SRC0=document.documentElement.outerHTML;
 const DATA=JSON.parse(document.getElementById('dash-data').textContent),DEF=DATA.d;
 const SOURCES={m3:'نسبه اشغال Mooneh 3.xlsx',m1:'تقرير نسبة الاشغال 1+4.xlsx',m4:'تقرير نسبة الاشغال 1+4.xlsx',m10:'Storage Occupancy Mooneh_10 + Copy of Mooneh 10 In_Out',ceva:'Space_Utilization_CEVA + Ceva TransactionSummary'};
-const NAMES={sum:'الملخص',m1:'مونه 1',m3:'مونه 3',m4:'مونه 4',m10:'مونه 10',ceva:'CEVA',alerts:'التنبيهات',trend:'منحنى الإشغال',client:'صفحة العميل'};
+const NAMES={sum:'الملخص',m1:'مونه 1',m3:'مونه 3',m4:'مونه 4',m10:'مونه 10',ceva:'CEVA',alerts:'التنبيهات',trend:'منحنى الإشغال',client:'صفحة العميل',mail:'الإيميلات'};
 const SUBS={m1:['occ','map','mov','more'],m4:['occ','map','mov','more'],m3:['occ','mov','more'],m10:['occ','mov','more'],ceva:['occ','more']};
 const SUBN={occ:'نسبة الإشغال',map:'المخطط',mov:'الحركات اليومية',more:'أخرى'};
 let PSUB='occ';const OPENW=new Set();
@@ -1007,7 +1077,7 @@ function viewSoon(k){
   $('view').innerHTML=`<section class="card"><div class="top"><h2 style="font-size:22px">${NAMES[k]}</h2></div><div class="soon"><b>${k==='sum'?'الملخص بيجمع كل المستودعات':'تبويب '+NAMES[k]+' بالخطوة الجاية'}</b>${k==='sum'?'بيكتمل لما نخلص تبويبات المستودعات':'رح يتغذى من: '+esc(SOURCES[k])}</div></section>`;drawFns=[];ro.disconnect();
 }
 function renderNav(){const W=['m1','m3','m4','m10','ceva'],cur=tab+':'+PSUB,ni=(k,ic,lab,extra='',cls='')=>`<button type="button" class="ni ${cls}${(k===tab&&!SUBS[k])||k===cur?' on':''}" data-k="${k}"><span class="ic">${ic}</span><span>${lab}</span>${extra}</button>`;
-  let h=`<div class="ngrp">عام</div>${ni('sum','▦','الملخص')}${ni('alerts','🔔','التنبيهات','<span class="badge" id="nbAlerts"></span>')}${ni('trend','📈','منحنى الإشغال')}<div class="ngrp">العملاء</div>${ni('client','👤','صفحة العميل')}<div class="ngrp">المستودعات</div>`;
+  let h=`<div class="ngrp">عام</div>${ni('sum','▦','الملخص')}${ni('alerts','🔔','التنبيهات','<span class="badge" id="nbAlerts"></span>')}${ni('trend','📈','منحنى الإشغال')}${ni('mail','✉','الإيميلات')}<div class="ngrp">العملاء</div>${ni('client','👤','صفحة العميل')}<div class="ngrp">المستودعات</div>`;
   W.forEach(w=>{const op=OPENW.has(w);h+=`<button type="button" class="ni wh${op?' open':''}" data-w="${w}"><span class="ic">🏭</span><span>${NAMES[w]}</span><span class="tag" id="tag${w}"></span><span class="chev">◂</span></button>`;
     if(op)SUBS[w].forEach(s=>{h+=`<button type="button" class="ni sub${tab===w&&PSUB===s?' on':''}" data-k="${w}:${s}">${SUBN[s]}</button>`})});
   $('nav').innerHTML=h;[tagM3,tagM14,tagM10,tagCeva].forEach(fn=>{try{fn()}catch(e){}});try{setNavTags();setAlertBadge()}catch(e){}}
@@ -1030,7 +1100,7 @@ function show(k){k=k||'sum';let [b,s]=String(k).split(':');if(!NAMES[b])b='sum';
   const NEED={m3:['m3'],m10:['m10occ','m10io'],ceva:['cevasp','cevatx'],m1:['m14'],m4:['m14']}[b]||[];
   const hk=b+(s?':'+s:'');
   if(NEED.length&&!NEED.some(x=>D[x])){$('view').innerHTML=`<section class="card"><div class="soon"><b>لا يتوفر بيانات لـ${NAMES[b]} ${ARCH?'بيوم '+ds(ARCH):''}</b>${ARCH?'':'<p class="sub" style="margin-top:8px">تأكد إنه ملفه موجود بمجلد Occupancy.</p>'}</div></section>`;try{history.replaceState(null,'','#'+hk)}catch(e){}return}
-  try{(b==='sum'?viewSum:b==='m3'?viewM3:b==='m10'?viewM10:b==='ceva'?viewCeva:b==='m1'?()=>viewWH(1):b==='m4'?()=>viewWH(4):b==='alerts'?viewAlerts:b==='trend'?viewTrend:b==='client'?viewClient:()=>viewSoon(b))();applySub()}catch(e){$('view').innerHTML=`<section class="card"><p class="st err">خطأ بالعرض: ${esc(e.message)}</p></section>`}
+  try{(b==='sum'?viewSum:b==='m3'?viewM3:b==='m10'?viewM10:b==='ceva'?viewCeva:b==='m1'?()=>viewWH(1):b==='m4'?()=>viewWH(4):b==='alerts'?viewAlerts:b==='trend'?viewTrend:b==='client'?viewClient:b==='mail'?viewMail:()=>viewSoon(b))();applySub()}catch(e){$('view').innerHTML=`<section class="card"><p class="st err">خطأ بالعرض: ${esc(e.message)}</p></section>`}
   try{history.replaceState(null,'','#'+hk)}catch(e){};window.scrollTo(0,0)}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('.ni');if(!b)return;if(b.dataset.w){const w=b.dataset.w;if(tab===w){OPENW.has(w)?OPENW.delete(w):OPENW.add(w);renderNav()}else show(w+':occ');return}show(b.dataset.k)});
 $('hbBtn').addEventListener('click',()=>{if(window.innerWidth<=900)document.body.classList.toggle('navopen');else document.body.classList.toggle('nocol')});
@@ -1405,7 +1475,7 @@ function setTools(){const has=READY&&!!primRep();['xlsBtn','pvBtn'].forEach(i=>{
 
 /* ---------- SharePoint source (Microsoft Graph, sign-in with company account) ---------- */
 const CFG={tenant:'7a94117e-b1e9-49dd-8b7d-60c52f1e1923',client:'87d6f10e-baf8-422e-8dd1-15da64df3f83',host:'moonehtrade1.sharepoint.com',site:'/sites/MoonehOperation',folder:'Occupancy',
-  scope:'openid profile offline_access User.Read Files.Read.All Sites.Read.All'};
+  scope:'openid profile offline_access User.Read Files.Read.All Sites.ReadWrite.All'};
 const AUTH='https://login.microsoftonline.com/'+CFG.tenant+'/oauth2/v2.0/',RED=location.origin+location.pathname;
 const b64u=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
@@ -1484,7 +1554,7 @@ async function openArch(k){if(!k){clearInterval(REFT);ARCH='';try{await loadLive
       list.push({name:f.name,mod:v.t,by:v.by,buf:await getBuf(v.url||`/drives/${f.drive}/items/${f.id}/versions/${v.id}/content`,!v.url)})}
     const bad=await loadSet(list);applyLens(k);SPST=`أرشيف ${ds(k)}`+(miss.length?' · ما في نسخة لـ: '+miss.join('، '):'')+(bad.length?' · مشاكل: '+bad.join('، '):'');
     READY=true;setArchUI();show(tab+(PSUB?':'+PSUB:''));if(miss.length||bad.length)setSt(SPST,'err')}catch(e){fail(e)}}
-function fail(e){if(e&&e.login)return loginCard();READY=false;card(`<b>ما قدرت أجيب البيانات</b><p class="st err" style="margin:10px 0">${esc(e&&e.message||String(e))}</p><button class="btn" type="button" id="retryBtn">حاول مرة ثانية</button>`);$('retryBtn').addEventListener('click',()=>boot())}
+function fail(e){try{window.__occFail=String((e&&e.message)||e)}catch(x){}if(e&&e.login)return loginCard();READY=false;card(`<b>ما قدرت أجيب البيانات</b><p class="st err" style="margin:10px 0">${esc(e&&e.message||String(e))}</p><button class="btn" type="button" id="retryBtn">حاول مرة ثانية</button>`);$('retryBtn').addEventListener('click',()=>boot())}
 function startAuto(){clearInterval(REFT);REFT=setInterval(()=>{if(!ARCH&&document.visibilityState==='visible')loadLive(true).catch(()=>{})},5*60*1000)}
 $('mgBtn').addEventListener('click',e=>{e.stopPropagation();$('cal').hidden=true;$('pmenu').hidden=true;const m=$('rmenu');if(m.hidden){renderRMenu();m.hidden=false}else m.hidden=true});
 $('rmenu').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;$('rmenu').hidden=true;const r=b.dataset.r;if(r==='*')openReport(primRep()||'sum',true);else openReport(r,false)});
@@ -1503,7 +1573,7 @@ async function boot(){const h0=decodeURIComponent((location.hash||'').slice(1));
   try{await handleRedirect()}catch(e){return loginCard('صار خطأ بتسجيل الدخول: '+(e.message||e))}
   if(!await token())return loginCard();
   try{await loadLive();startAuto()}catch(e){fail(e)}
-  try{const me=await (await G('/me?$select=displayName,mail')).json();$('uname').textContent=me.displayName||'';$('uav').textContent=(me.displayName||'?').trim().charAt(0).toUpperCase();$('sfoot').innerHTML=esc(me.displayName||'')+'<br>'+esc(SPST||'')}catch(e){}}
+  try{const me=await (await G('/me?$select=displayName,mail,userPrincipalName')).json();MEMAIL=String(me.mail||me.userPrincipalName||'').toLowerCase();$('uname').textContent=me.displayName||'';$('uav').textContent=(me.displayName||'?').trim().charAt(0).toUpperCase();$('sfoot').innerHTML=esc(me.displayName||'')+'<br>'+esc(SPST||'')}catch(e){}}
 /* ---------- daily occupancy series (from available data) ---------- */
 const ymd=(y,m,d)=>y+'-'+p2(m)+'-'+p2(d);
 function series(){const day=REFD(),out={};
@@ -1601,6 +1671,22 @@ $('srch').addEventListener('input',e=>doSearch(e.target.value));$('srch').addEve
 $('srch').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('sres').querySelector('[data-si]');if(b)b.click()}if(e.key==='Escape')$('sres').hidden=true});
 document.addEventListener('click',()=>{$('sres').hidden=true});
 
+/* ---------- إعدادات الإيميلات (ملف _mooneh-mail.json بمجلد Occupancy) ---------- */
+let MEMAIL='';const MAILF='_mooneh-mail.json';
+async function mailPath(){const s=await (await G(`/sites/${CFG.host}:${CFG.site}?$select=id`)).json();return `/sites/${s.id}/drive/root:/${encodeURIComponent(CFG.folder)}/${MAILF}:/content`}
+async function viewMail(){$('view').innerHTML='<section class="card"><h2>✉ الإيميلات</h2><p class="sub">جارٍ التحميل…</p></section>';
+  let vals={};try{const t=await token();const r=await fetch('https://graph.microsoft.com/v1.0'+await mailPath(),{headers:{Authorization:'Bearer '+t}});if(r.ok)vals=await r.json();else if(r.status!==404)throw new Error(r.status)}catch(e){$('view').innerHTML='<section class="card"><p class="st err">ما قدرت أقرأ إعدادات الإيميلات: '+esc(e.message||e)+'</p></section>';return}
+  $('view').innerHTML='<div id="mailBox"></div>';
+  MoonehMailUI($('mailBox'),{me:MEMAIL,users:[],values:vals,defDays:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'],defTime:'07:30',tokens:{},
+    types:[{k:'daily',label:'الملخّص اليومي',when:'يومي بوقت الملخّص · الإشغال لكل مستودع، آخر 7 أيام، حركة أمس، والتنبيهات',tokens:[],def:{on:true,to:[]}}],
+    hint:'الإعدادات بتنحفظ بملف '+MAILF+' بمجلد Occupancy. الأرقام هي نفس أرقام هاي اللوحة، فلازم ملفات Excel تكون محدّثة قبل وقت الملخّص.',
+    save:async m=>{const t=await token();const r=await fetch('https://graph.microsoft.com/v1.0'+await mailPath(),{method:'PUT',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(m)});
+      if(!r.ok){let x='';try{x=(await r.json()).error.message}catch(e){}throw new Error(r.status===403?'ما عندك صلاحية تكتب بمجلد Occupancy':'تعذّر الحفظ '+r.status+' '+x)}}})}
+/* ---------- نقطة قراءة لمرسل الإيميلات (Mooneh mailer) ---------- */
+window.MOONEH_MAIL={ready:()=>READY,error:()=>window.__occFail||'',data:()=>{const day=REFD(),W=stats(),A=alerts(),S=series();
+  const prev=(()=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)})();
+  const mv={};['m14','m3','m10'].forEach(w=>{try{movs(w).forEach(m=>{if(m.d!==prev)return;const k=m.wh||NAMES[w]||w;const o=mv[k]=mv[k]||[0,0];o[m.op?1:0]+=Number(m.q)||0})}catch(e){}});
+  return {day,prev,W:W.map(w=>({n:w.n,p:w.p,s:w.s,occ:w.occ,cap:w.cap,u:w.u,extra:w.extra,dt:w.dt,hi:w.hi||0})),A:A.map(a=>({l:a.l,t:a.t,d:a.d||''})),trend:Object.keys(S).map(k=>({n:S[k].n,pts:S[k].pts.slice(-7)})),mv,files:(FILES||[]).map(f=>({name:f.name,mod:f.mod}))}}};
 document.body.classList.add('ro');
 boot();
 }
