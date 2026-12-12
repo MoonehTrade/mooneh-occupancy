@@ -774,7 +774,7 @@ function viewM3(){
   const rows=M.bal.map(b=>({c:b[0],k:b[1],open:b[2],in:b[3],out:b[4],now:b[2]+b[3]-b[4]}));
   const tot=rows.reduce((a,r)=>a+r.now,0),inside=tot-M.exM1,cap=M.cap80*M.share+M.cap100*(1-M.share),p=inside/cap;
   const tin=M.daily.reduce((a,d)=>a+d[1],0),tout=M.daily.reduce((a,d)=>a+d[2],0),ops=M.daily.reduce((a,d)=>a+d[3],0);
-  const ld=M.daily[M.daily.length-1],work=M.daily.filter(d=>d[1]+d[2]>0).length;
+  const ld=M.daily[M.daily.length-1]||[0,0,0,0],work=M.daily.filter(d=>d[1]+d[2]>0).length;
   const st=LV(p);
   $('tagm3').textContent=p1(p);$('tagm3').className='tag'+(p>=1?' bad':'');
   const clients=[...new Set(rows.map(r=>r.c))];
@@ -789,7 +789,7 @@ function viewM3(){
       <div class="kpi"><span>تحميل ${mo}</span><b>${f(tout)}</b><small>طبلية · تحميل</small></div>
       <div class="kpi"><span>صافي الشهر</span><b class="${tin>=tout?'ok':'warn'}">${sg(tin-tout)}</b><small>${f(ops)} عملية خلال ${work} يوم عمل</small></div>
     </div>${M.today?dayStrip(inside,M.today,'طبلية داخل الهنجر'):''}</section>
-  <div class="stack"><section class="card"><h2>الحركة اليومية · ${mo}</h2><p class="sub">حركات شهر ${mo} · بالطبلية</p>
+  <div class="stack"><section class="card"><h2>الحركة اليومية · ${mo}</h2><p class="sub">حركات شهر ${mo} · بالطبلية</p>${M.daily.length?'':`<p class="note" style="color:var(--warn)">التاريخ اللي اخترته قبل شهر ملف الحركة (${mo})، فما في حركات يومية لهاد اليوم بالملف.</p>`}
       ${(()=>{const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];let run=inside-(tin-tout);const rows=M.daily.map(d=>{run+=d[1]-d[2];return [...d,run]}).filter(d=>d[1]||d[2]||d[3]).reverse();
         return `<div class="scroll"><table class="dtab"><thead><tr><th>اليوم</th><th class="n">تنزيل</th><th class="n">تحميل</th><th class="n">الصافي</th><th class="n">داخل الهنجر</th><th class="n">الإشغال</th><th class="n">عمليات</th></tr></thead><tbody>${rows.map(d=>{const net=d[1]-d[2],pp=d[4]/cap,lv=LV(pp);return `<tr><td><b>${p2(d[0])}/${mo}</b> <small style="color:var(--mut)">${WD[new Date(M.ym[0],M.ym[1]-1,d[0]).getDay()]}</small></td><td class="n" style="color:var(--in)">${d[1]?f(d[1]):'–'}</td><td class="n">${d[2]?f(d[2]):'–'}</td><td class="n ${net>0?'ok':net<0?'warn':''}">${net?f(Math.abs(net))+(net>0?' ▲':' ▼'):'–'}</td><td class="n"><b>${f(d[4])}</b></td><td class="n"><bdi class="${lv}">${p1(pp)}</bdi></td><td class="n">${f(d[3])}</td></tr>`}).join('')}
         <tr class="t"><td>الإجمالي · ${rows.length} يوم</td><td class="n">${f(tin)}</td><td class="n">${f(tout)}</td><td class="n">${f(Math.abs(tin-tout))}${tin>=tout?' ▲':' ▼'}</td><td class="n">${f(inside)}</td><td class="n">${p1(p)}</td><td class="n">${f(ops)}</td></tr></tbody></table></div>
@@ -922,7 +922,7 @@ function viewM10(){
   const mv={};I.recent.filter(r=>r[0]>O.date).forEach(r=>{const k=nk(r[1]);(mv[k]||(mv[k]=[0,0]))[r[2]]+=r[3]});
   const sIn=Object.values(mv).reduce((a,v)=>a+v[0],0),sOut=Object.values(mv).reduce((a,v)=>a+v[1],0),est0=0;const EST=c=>{const m=mv[nk(c[0])]||[0,0];return Math.max(0,c[1]+m[0]-m[1])};const est=O.clients.reduce((a,c)=>a+EST(c),0),pe=est/O.locs;const OPN=!!O.opening,curStock=OPN?est:stock,pc=curStock/O.locs,CUR=c=>OPN?EST(c):c[1];
   const lvl=LV;
-  const ld=I.daily[I.daily.length-1];
+  const ld=I.daily[I.daily.length-1]||[0,0,0,0];
   const used=new Set(O.clients.map(c=>nk(c[0])));const extra=Object.keys(mv).filter(k=>!used.has(k));
   let h=`<section class="card"><div class="top"><div class="meta"><span class="dot"></span>${OPN?'رصيد افتتاحي':'جرد المخزون'} ${ds(O.date)} · بيانات يوم ${ds(I.last)}</div>
       <div class="up"><span class="st" id="st">${INFO.m10?esc(INFO.m10):'المصدر: Storage Occupancy Mooneh_10 + Copy of Mooneh 10 In_Out'}</span><button class="btn" type="button" data-up="m10">رفع ملفات Excel</button></div></div>
@@ -936,7 +936,7 @@ function viewM10(){
       <div class="kpi"><span>تحميل ${mo}</span><b>${f(tout)}</b><small>طبلية · Out</small></div>
       <div class="kpi"><span>العمليات</span><b>${f(ops)}</b><small>خلال ${work} يوم عمل</small></div>
     </div>${I.today?dayStrip(curStock,I.today,'طبلية'):''}</section>
-  <div class="stack"><section class="card"><h2>الحركة اليومية · ${mo}</h2><p class="sub">حركات شهر ${mo} · بالطبلية (عدد المواقع)</p>
+  <div class="stack"><section class="card"><h2>الحركة اليومية · ${mo}</h2><p class="sub">حركات شهر ${mo} · بالطبلية (عدد المواقع)</p>${I.daily.length?'':`<p class="note" style="color:var(--warn)">التاريخ اللي اخترته قبل شهر ملف الحركة (${mo})، فما في حركات يومية لهاد اليوم بالملف.</p>`}
       ${(()=>{const WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];let run=curStock-(tin-tout);const rows=I.daily.map(d=>{run+=d[1]-d[2];return [...d,run]}).filter(d=>d[1]||d[2]||d[3]).reverse();
         return `<div class="scroll"><table class="dtab"><thead><tr><th>اليوم</th><th class="n">تنزيل</th><th class="n">تحميل</th><th class="n">الصافي</th><th class="n">الرصيد بنهاية اليوم</th><th class="n">عمليات</th></tr></thead><tbody>${rows.map(d=>{const net=d[1]-d[2];return `<tr><td><b>${p2(d[0])}/${mo}</b> <small style="color:var(--mut)">${WD[new Date(I.ym[0],I.ym[1]-1,d[0]).getDay()]}</small></td><td class="n" style="color:var(--in)">${d[1]?f(d[1]):'–'}</td><td class="n">${d[2]?f(d[2]):'–'}</td><td class="n ${net>0?'ok':net<0?'warn':''}">${net?f(Math.abs(net))+(net>0?' ▲':' ▼'):'–'}</td><td class="n"><b>${f(d[4])}</b></td><td class="n">${f(d[3])}</td></tr>`}).join('')}
         <tr class="t"><td>الإجمالي · ${rows.length} يوم</td><td class="n">${f(tin)}</td><td class="n">${f(tout)}</td><td class="n">${f(Math.abs(tin-tout))}${tin>=tout?' ▲':' ▼'}</td><td class="n">${f(curStock)}</td><td class="n">${f(I.daily.reduce((a,d)=>a+d[3],0))}</td></tr></tbody></table></div>
