@@ -681,35 +681,6 @@ function exM14(S){
 }
 
 /* ---------- Mooneh 10 extractors (two files) ---------- */
-function exM10occ(S){
-  const d=S['Dashboard']||sheetLike(S,/dashboard/i);if(!d)throw new Error('ما لقيت ورقة Dashboard بملف مخزون مونه 10');
-  const lab=re=>{for(const r of d){if(!r)continue;const j=r.findIndex(v=>typeof v==='string'&&re.test(v));if(j<0)continue;const x=r.slice(j+1).find(v=>typeof v==='number');if(x!==undefined)return x}return null};
-  const hi=d.findIndex(r=>r&&r.some(v=>v==='Client')&&r.some(v=>v==='Pallets'));if(hi<0)throw new Error('ما لقيت جدول العملاء بورقة Dashboard');
-  const H=d[hi],cC=H.indexOf('Client'),cP=H.indexOf('Pallets'),cI=H.findIndex(v=>typeof v==='string'&&/Inventory item/i.test(v));
-  const cl=[];for(let i=hi+1;i<d.length;i++){const r=d[i];if(!r)continue;const n=r[cC];if(typeof n!=='string')continue;if(/^total$/i.test(n.trim()))break;cl.push([n.trim(),+r[cP]||0,cI>=0&&r[cI]?String(r[cI]):''])}
-  const locs=lab(/Total locations/i),dt=lab(/^Report date/i);
-  if(typeof locs!=='number')throw new Error('إجمالي المواقع (Total locations) مش موجود');
-  return {kind:'m10occ',date:isDate(dt)?iso(dt):'',locs,watch:lab(/Watch level/i)??.7,alert:lab(/Alert level/i)??.85,clients:cl};
-}
-function exM10io(S){
-  let L=null,hi=-1;for(const n of Object.keys(S)){const i=S[n].findIndex(r=>r&&r.some(v=>typeof v==='string'&&/إسم الشركة|اسم الشركة/.test(v))&&r.some(v=>typeof v==='string'&&/نوع العملية/.test(v))&&r.some(v=>typeof v==='string'&&/Location/i.test(v)));if(i>=0&&S[n].length>20){L=S[n];hi=i;break}}
-  if(!L)throw new Error('ما لقيت سجل الحركة (التاريخ، إسم الشركة، عدد ال Location، نوع العملية)');
-  const H=L[hi].map(x=>String(x||''));const c=re=>H.findIndex(h=>re.test(h));
-  const cD=c(/التاريخ/),cC=c(/الشركة/),cQ=c(/Location/i),cT=c(/نوع العملية/),cN=c(/الملاحظات/);
-  const ops=[];for(let i=hi+1;i<L.length;i++){const r=L[i];if(!r||!isDate(r[cD])||typeof r[cQ]!=='number')continue;const t=String(r[cT]||'').trim().toLowerCase();if(t!=='in'&&t!=='out')continue;
-    ops.push([r[cD],String(r[cC]||'').trim(),t==='in'?0:1,r[cQ],cN>=0&&r[cN]&&!/^no$/i.test(String(r[cN]).trim())?String(r[cN]).trim():''])}
-  if(!ops.length)throw new Error('سجل الحركة فارغ');
-  const lastS=Math.max(...ops.map(o=>o[0])),[Y,Mo]=ser(lastS);
-  const days={},co={},mon={},since={};
-  ops.forEach(o=>{const [y,m,d]=ser(o[0]),mk=y*100+m;(mon[mk]||(mon[mk]=[0,0,0]))[o[2]]+=o[3];mon[mk][2]++;
-    if(y===Y&&m===Mo){(days[d]||(days[d]=[0,0,0]))[o[2]]+=o[3];days[d][2]++;(co[o[1]]||(co[o[1]]=[0,0,0]))[o[2]]+=o[3];co[o[1]][2]++}});
-  const daily=[];for(let d=1;d<=ser(lastS)[2];d++)daily.push([d,...(days[d]||[0,0,0])]);
-  const recent=ops.filter(o=>o[0]>=lastS-62).map(o=>[iso(o[0]),o[1],o[2],o[3]]);
-  return {kind:'m10io',last:iso(lastS),ym:[Y,Mo],daily,
-    byCo:Object.entries(co).map(([k,v])=>[k,...v]).sort((a,b)=>b[1]+b[2]-a[1]-a[2]),
-    months:Object.entries(mon).map(([k,v])=>[+k,...v]).sort((a,b)=>a[0]-b[0]).slice(-7),
-    lastOps:ops.filter(o=>o[0]===lastS).map(o=>[o[1],o[2],o[3],o[4]]),recent};
-}
 function exM10new(S){
   const n=Object.keys(S).find(k=>{const h=(S[k][0]||[]).map(x=>String(x||'').trim());return h.includes('Client')&&h.includes('Pallets')&&h.some(x=>/نوع العملية/.test(x))});
   if(!n)throw new Error('مش ملف مونه 10');
@@ -1310,30 +1281,6 @@ function mgmtReport(w,d1,d2,cli){const C=Object.assign({},MG[w==='m1'||w==='m4'?
   C.w2x=m14?[12,24,16,14,10,10,12,10,10,12]:[12,24,26,12,12];
   return {name:`تقرير الإدارة - ${C.n} - ${d1===d2?d1:d1+' إلى '+d2} - ${cli==='*'?'كل العملاء':cli.length<=2?cli.join(' و'):cli.length+' عملاء'}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),
     sheets:[{name:'تفصيلي يومي',rows:rows1,widths:C.w1},{name:'تراكمي حسب العميل',rows:rows2,widths:C.w2x}]}}
-function openMgmt(){const m=$('mgmt'),NMG={m1:'مونه 1',m4:'مونه 4',m14:'مونه 1 + مونه 4',m3:'مونه 3',m10:'مونه 10'},av=['m1','m4','m14','m3','m10'].filter(w=>(w==='m1'||w==='m4'||w==='m14')?D.m14:w==='m3'?D.m3:D.m10io);
-  if(!av.length){setSt('لا يوجد بيانات حركات','err');return}
-  const day=REFD(),w0=tab==='m3'?'m3':tab==='m10'?'m10':tab==='m4'?'m4':'m1';
-  m.innerHTML=`<div class="mgbox mgprev" id="mgPrev" hidden></div><div class="mgbox" id="mgForm" role="dialog" aria-label="تقارير الإدارة"><h2>📊 تقارير الإدارة</h2><p class="sub">ملف Excel فيه شيتين للفترة المختارة: <b>تفصيلي يومي</b> (يوم بيوم)، و<b>تراكمي حسب العميل</b>.</p>
-    <label>المستودع<select id="mgW">${av.map(w=>`<option value="${w}"${w===(av.includes(w0)?w0:av[0])?' selected':''}>${NMG[w]}</option>`).join('')}</select></label>
-    <div class="mgrow"><label>من<input type="date" id="mgF" value="${day.slice(0,8)}01" max="${day}"></label><label>إلى<input type="date" id="mgD" value="${day}" max="${day}"></label></div>
-    <label>العملاء <small id="mgCn"></small></label><div class="mgcl" id="mgC"></div>
-    <div class="mgact"><button type="button" class="btn" id="mgGo">⬇️ تنزيل التقرير</button><button type="button" class="tool2 pv" id="mgPv">👁️ معاينة</button><button type="button" class="tool2 pv" id="mgPr">🖨️ طباعة</button><button type="button" class="tool2" id="mgX">إلغاء</button></div><p class="st" id="mgSt"></p></div>`;
-  const fillC=()=>{const w=$('mgW').value,rc=(w==='m1'||w==='m4'||w==='m14')&&D.m14?D.m14.rooms.filter(r=>r[2]&&(w==='m14'||r[1]===+w.slice(1))).map(r=>r[2]):[],cs=[...new Set([...rc,...movs(w).map(x=>x.c)].filter(c=>c&&c!=='—'))].sort((a,b)=>a.localeCompare(b,'ar'));
-    $('mgC').innerHTML=`<label class="ck all"><input type="checkbox" value="*" checked><span>الكل</span></label>`+cs.map(c=>`<label class="ck"><input type="checkbox" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('');cnt()};
-  function cnt(){const s=[...$('mgC').querySelectorAll('input:checked')].map(i=>i.value);$('mgCn').textContent=s.includes('*')||!s.length?'(الكل)':'('+s.length+' مختار)'}
-  $('mgC').addEventListener('change',e=>{const i=e.target;if(i.type!=='checkbox')return;const all=$('mgC').querySelector('input[value="*"]'),others=[...$('mgC').querySelectorAll('input:not([value="*"])')];
-    if(i===all){if(all.checked)others.forEach(o=>o.checked=false);else if(!others.some(o=>o.checked))all.checked=true}
-    else{if(i.checked)all.checked=false;else if(!others.some(o=>o.checked))all.checked=true}cnt()});
-  fillC();$('mgW').addEventListener('change',fillC);
-  $('mgX').addEventListener('click',()=>{m.hidden=true});
-  const build=()=>{let a=$('mgF').value,d=$('mgD').value;const ok=s=>/^\d{4}-\d{2}-\d{2}$/.test(s);if(!ok(a)||!ok(d)){$('mgSt').textContent='اختار تاريخ من وإلى';return null}if(a>d)[a,d]=[d,a];
-    const s=[...$('mgC').querySelectorAll('input:checked')].map(i=>i.value),cli=!s.length||s.includes('*')?'*':s;
-    try{const r=mgmtReport($('mgW').value,a,d,cli);r.info={w:$('mgW').selectedOptions[0].textContent,a,d,cli};r.ptitle='تقرير الإدارة · '+r.info.w;r.psub='من '+ds(a)+' إلى '+ds(d)+' · '+(cli==='*'?'كل العملاء':cli.join('، '));return r}catch(e){$('mgSt').textContent='ما قدرت أجهز التقرير: '+(e.message||e);return null}};
-  $('mgGo').addEventListener('click',()=>{const r=build();if(!r)return;saveBlob(xlsx(r.sheets),r.name);m.hidden=true});
-  $('mgPv').addEventListener('click',()=>{const r=build();if(!r)return;showPrevL(r,0)});
-  $('mgPr').addEventListener('click',()=>{const r=build();if(!r)return;printReport(r)});
-  function showPrevL(r,k){showPrev(r,k,()=>{$('mgPrev').hidden=true;m.classList.remove('wide');$('mgForm').hidden=false})}
-  m.hidden=false}
 
 
 /* ---------- report preview + print (shared by management reports and warehouse Excel) ---------- */
@@ -1361,18 +1308,6 @@ const cn=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[أ�
 const cliHas=(cli,name)=>cli==='*'||cli.some(c=>cn(c)===cn(name)||nk(c)===nk(name));
 const W14=w=>w==='m14'?[1,4]:[+String(w).slice(1)];
 const WN={m1:'مونه 1',m4:'مونه 4',m14:'مونه 1 + مونه 4',m3:'مونه 3',m10:'مونه 10',ceva:'CEVA'};
-function repStatus14(ws,cli){const R=ws.flatMap(w=>roomsOf(D.m14,w)).filter(r=>cli==='*'||cliHas(cli,r.c)),day=REFD(),raw=new Map(D.m14.rooms.map(r=>[r[0],r]));
-  const rows=[H(['الحالة','المستودع','الغرفة','العميل','الصنف','المكافئ','القدرة الاستيعابية','نسبة الإشغال'])];
-  [4,3,2,1,0].forEach(s=>{const L=R.filter(r=>r.s===s).sort((a,b)=>b.p-a.p);if(!L.length)return;
-    L.forEach(r=>rows.push([STN[s],'مونه '+(raw.get(r.n)||[])[1],r.n,r.c||'—',r.k||'',+r.eq.toFixed(1),r.cap,PC(r.cap?r.eq/r.cap:0)]));
-    rows.push([TT(STN[s]+' · '+L.length+' غرفة'),TT(''),TT(''),TT(''),TT(''),TN(Math.round(L.reduce((a,r)=>a+r.eq,0))),TN(L.reduce((a,r)=>a+r.cap,0)),TP(L.reduce((a,r)=>a+r.cap,0)?L.reduce((a,r)=>a+r.eq,0)/L.reduce((a,r)=>a+r.cap,0):0)],[])});
-  return {name:`الغرف حسب الحالة - Mooneh ${ws.join('+')} - ${day}.xlsx`,sheets:[{name:'الغرف حسب الحالة',rows,widths:[18,10,8,24,16,10,14,12]}]}}
-function repEmpty14(ws){const R=ws.flatMap(w=>roomsOf(D.m14,w)),day=REFD(),raw=new Map(D.m14.rooms.map(r=>[r[0],r]));
-  const rows=[H(['المستودع','الغرفة','الحالة','العميل الحالي','القدرة الاستيعابية','المكافئ المشغول','المساحة المتاحة (طبلية)','المساحة م²'])];
-  const L=R.map(r=>({...r,av:Math.max(0,r.cap-r.eq)})).filter(r=>r.av>0).sort((a,b)=>(a.s===0?-1:0)-(b.s===0?-1:0)||b.av-a.av);
-  L.forEach(r=>rows.push(['مونه '+(raw.get(r.n)||[])[1],r.n,STN[r.s],r.c||'فارغة',r.cap,+r.eq.toFixed(1),Math.round(r.av),r.area?+r.area.toFixed(1):'']));
-  rows.push([TT('الإجمالي · '+L.filter(r=>r.s===0).length+' غرفة فارغة'),TT(''),TT(''),TT(''),TN(L.reduce((a,r)=>a+r.cap,0)),TN(Math.round(L.reduce((a,r)=>a+r.eq,0))),TN(Math.round(L.reduce((a,r)=>a+r.av,0))),TT('')]);
-  return {name:`الغرف الفارغة والمساحة المتاحة - Mooneh ${ws.join('+')} - ${day}.xlsx`,sheets:[{name:'المساحة المتاحة',rows,widths:[10,8,16,22,14,14,18,12]}]}}
 function repRep3(a,d,cli){const L=movs('m3').filter(x=>x.d>=a&&x.d<=d&&cliHas(cli,x.c)),grp=(fn,lab)=>{const m=new Map();L.forEach(x=>{const k=fn(x)||'غير محدد',e=m.get(k)||[k,0,0,0];e[1+x.op]+=x.q;e[3]++;m.set(k,e)});
     const rows=[H([lab,'تنزيل','تحميل','المجموع','عدد العمليات'])];[...m.values()].sort((x,y)=>y[1]+y[2]-x[1]-x[2]).forEach(e=>rows.push([e[0],e[1],e[2],e[1]+e[2],e[3]]));
     rows.push([TT('الإجمالي'),TN(L.filter(x=>!x.op).reduce((s,x)=>s+x.q,0)),TN(L.filter(x=>x.op).reduce((s,x)=>s+x.q,0)),TN(L.reduce((s,x)=>s+x.q,0)),TN(L.length)]);return rows};
@@ -1657,9 +1592,6 @@ function viewClient(){const cs=clientsOf('all');if(!CLI||!cs.some(c=>cn(c)===cn(
   h+=`<section class="card"><h2>حركات يومي</h2>${dd.length?`<div class="cbars">${dd.map(d=>{const e=byD.get(d);return `<div title="${ds(d)}: تنزيل ${e[0]} · تحميل ${e[1]}"><i class="in" style="height:${e[0]/mx*100}%"></i><i class="out" style="height:${e[1]/mx*100}%"></i><small>${d.slice(8)}</small></div>`}).join('')}</div><div class="legend"><span><i style="background:#0072ed"></i>تنزيل</span><span><i style="background:#e07b00"></i>تحميل</span></div>`:'<p class="sub">ما في حركات هالشهر</p>'}</section>`;
   h+=`<section class="card"><h2>آخر الحركات</h2><div class="scroll"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>الغرفة</th><th>الصنف</th><th>العملية</th><th class="n">الطبالي</th></tr></thead><tbody>${o.mv.slice(0,25).map(m=>`<tr><td>${ds(m.d)}</td><td>${esc(m.w)}</td><td>${m.room||''}</td><td>${esc(m.k||'')}</td><td>${OPN(m.op)}</td><td class="n">${f(m.q)}</td></tr>`).join('')||'<tr><td colspan="6">لا يوجد حركات</td></tr>'}</tbody></table></div></section>`;
   $('view').innerHTML=h;drawFns=[];ro.disconnect();$('cliS').addEventListener('change',e=>{CLI=e.target.value;viewClient()})}
-function repClient(a,d,cli){const L=cli==='*'?clientsOf('all'):cli,r1=[H(['العميل','المستودع','الموقع','الصنف','الكمية'])],r2=[H(['التاريخ','العميل','المستودع','الغرفة','الصنف','العملية','الطبالي'])];
-  L.forEach(c=>{const o=clientData(c);o.rows.forEach(r=>r1.push([c,r[0],r[1],r[2],+(+r[5]).toFixed(1)]));o.mv.filter(m=>m.d>=a&&m.d<=d).sort((x,y)=>x.d.localeCompare(y.d)).forEach(m=>r2.push([m.d,c,m.w,m.room||'',m.k||'',OPN(m.op),m.q]))});
-  return {name:`كشف العميل - ${cli==='*'?'كل العملاء':L.length<=2?L.join(' و'):L.length+' عملاء'} - ${a} إلى ${d}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),sheets:[{name:'الرصيد الحالي',rows:r1,widths:[24,10,12,20,10]},{name:'الحركات',rows:r2,widths:[12,24,10,8,18,10,10]}]}}
 
 /* ---------- header search: rooms + clients ---------- */
 function doSearch(q){const r=$('sres');q=cn(q);if(!q||!READY){r.hidden=true;return}const out=[];
